@@ -1,0 +1,39 @@
+# Practice server, independent of the deathmatch server in ../compose.yaml: its own container,
+# port, homepath and qagame. It shares only the map pk3s (../maps). The configs are the stock
+# legacy-configs baked into the image, apart from practice.config, so nothing from
+# ../../legacy-configs applies here.
+services:
+  etpractice:
+    image: oksii/etlegacy:v2.86.0-13
+    platform: linux/amd64
+    container_name: et-practice
+    restart: unless-stopped
+    stdin_open: true
+    tty: true
+    ports:
+      - "27961:27961/udp"
+    volumes:
+      - ../maps:/maps:ro
+      - ./homepath:/legacy/homepath
+      - ./qagame/qagame.mp.x86_64.so:/legacy/server/legacy/qagame.mp.x86_64.so:ro
+      # prepended to etl_server.cfg, for cvars the stock configs don't set
+      - ./extra.cfg:/legacy/server/extra.cfg:ro
+      # the stock practice config with one change (no automatic demos). The image copies it to
+      # etmain/configs/ on start.
+      - ./practice.config:/legacy/server/settings/configs/practice.config:ro
+    environment:
+      # the port inside the container too, so the master server lists the right one
+      MAP_PORT: "27961"
+      SERVER_HOSTNAME: "^jo^ko^lo^eo^6o ^7practice ^2 no downloads"
+      # sv_advert 0: no heartbeats, so the master server doesn't list it. Join it by IP and port.
+      ADVERT: "0"
+      # also updates the server binary, which has to stay the version the qagame was built for
+      AUTO_UPDATE: "false"
+      # the image's defaults: every 120 minutes, restart if nobody is connected
+      AUTORESTART: "true"
+      AUTORESTART_INTERVAL: "120"
+      AUTORESTART_PLAYERS: "0"
+      REFPASSWORD: "bonker"
+      OMNIBOT: "0"
+      STARTMAP: "etl_adlernest"
+      SERVERCONF: "practice"

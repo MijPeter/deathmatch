@@ -22,7 +22,34 @@ services:
       SERVER_HOSTNAME: "^jo^ko^lo^eo^6o ^7deathmatch ^2 no downloads"
       ADVERT: "1"
       AUTO_UPDATE: "false"
+      # the image's defaults: every 120 minutes, restart if no client is connected. Bots count, so
+      # deathmatch_bots.lua drops them once no human is connected. See "Automatic restarts" in README.md.
+      AUTORESTART: "true"
+      AUTORESTART_INTERVAL: "120"
+      AUTORESTART_PLAYERS: "0"
       REFPASSWORD: "bonker"
       OMNIBOT: "1"
       STARTMAP: "etl_adlernest"
       SERVERCONF: "deathmatch"
+
+  # A second deathmatch server: everything as above (volumes are merged by their path in the
+  # container), but its own port and homepath. It shares the spawn squares, map variants and the
+  # aim test database.
+  etserver2:
+    extends:
+      service: etserver
+    container_name: et2
+    # without !override the ports would be added to the ones above
+    ports: !override
+      - "27962:27962/udp"
+    volumes:
+      - ./homepath2:/legacy/homepath
+      - ./homepath/legacy/deathmatch:/legacy/homepath/legacy/deathmatch
+      - ./homepath/legacy/maps:/legacy/homepath/legacy/maps:ro
+      - ./homepath/legacy/aimtest:/legacy/homepath/legacy/aimtest
+    environment:
+      # the port inside the container too, so the master server lists the right one
+      MAP_PORT: "27962"
+      SERVER_HOSTNAME: "^jo^ko^lo^eo^6o ^7deathmatch #2 ^2 no downloads"
+      # sv_advert 0: no heartbeats, so the master server doesn't list it. Join it by IP and port.
+      ADVERT: "0"

@@ -4,16 +4,21 @@ An ET: Legacy deathmatch server: everybody is an enemy, Omni-bot bots fill the s
 players spawn in hand-drawn spawn squares. Maps can be played as smaller variants with their own
 mapscripts (barriers), e.g. `etl_adlernest_first_stage`.
 
+There are two deathmatch servers, on ports 27960 and 27962. They're the same apart from their
+homepath, see [Second deathmatch server](#second-deathmatch-server).
+
 ## Files
 
 | Path | What it is |
 |---|---|
-| `compose.yaml` | The server container (`oksii/etlegacy` image). Mounts the folders below. |
+| `compose.yaml` | The server containers (`oksii/etlegacy` image). Mounts the folders below. |
 | `maps/` | Map pk3s. |
 | `qagame/qagame.mp.x86_64.so` | Custom qagame, see [Building qagame](#building-qagame). |
 | `homepath/legacy/maps/<variant>.variant` | Map variant definitions, see [Map variants](#map-variants). |
 | `homepath/legacy/deathmatch/<map>.txt` | Spawn squares, one file per BSP, shared by its variants. The server writes these when you draw squares in game. |
+| `homepath2/` | The second server's homepath. It exists only on the server and is never uploaded. |
 | `omni-nav/` | Omni-bot waypoints for maps the image has none for. Each file is mounted in `compose.yaml`. |
+| `practice/` | A second, independent server. See [Practice server](#practice-server). |
 | `../legacy-configs/configs/deathmatch.config` | The server config: cvars, Lua modules, map vote settings, `g_excludedMaps`. |
 | `../legacy-configs/mapscripts/<map or variant>.script` | Mapscripts. Variants and barriers live here. |
 | `../legacy-configs/luascripts/deathmatch_*.lua` | Lua modules: bots and map vote rules, spawns, and the in-game dev tools. |
@@ -22,9 +27,10 @@ mapscripts (barriers), e.g. `etl_adlernest_first_stage`.
 
 | Command | What it does |
 |---|---|
-| `./deploy.sh etserver` | Uploads this folder (without `maps/`) and restarts the server. |
-| `./deploy.sh maps` | Uploads `maps/` and restarts the server. |
-| `./deploy.sh configs` | Uploads `../legacy-configs/` (configs, mapscripts, Lua) and restarts the server. |
+| `./deploy.sh etserver` | Uploads this folder (without `maps/` and `practice/`) and restarts both deathmatch servers. |
+| `./deploy.sh configs` | Uploads `../legacy-configs/` (configs, mapscripts, Lua) and restarts both deathmatch servers. |
+| `./deploy.sh practice` | Uploads `practice/` (without its `homepath/`) and restarts the practice server. |
+| `./deploy.sh maps` | Uploads `maps/` and restarts all servers. |
 | `./fetch_zones.sh` | Downloads the spawn squares (`homepath/legacy/deathmatch/`) from the server. |
 
 Squares drawn in game are saved on the server only, so run `./fetch_zones.sh` before committing
@@ -42,11 +48,15 @@ From the root of the etlegacy checkout, this builds a Linux qagame that works on
 docker run --rm --platform linux/amd64 \
   -v "$PWD":/code -w /code \
   etlegacy/lnx-build:latest \
-  bash -c "./easybuild.sh build -64 -mod"
+  bash -c "./easybuild.sh build -64 -mod --build=/code/build-linux"
 ```
 
-Then copy `build/legacy/qagame.mp.x86_64.so` to `etserver/qagame/qagame.mp.x86_64.so`. `compose.yaml`
-mounts it into the container, and `./deploy.sh etserver` uploads it and restarts the server.
+It builds into `build-linux/`, because `build/` may hold a CMake cache from a local (e.g. macOS)
+build, which CMake refuses to reuse inside the container.
+
+Then copy `build-linux/legacy/qagame.mp.x86_64.so` to `etserver/qagame/qagame.mp.x86_64.so`.
+`compose.yaml` mounts it into the container, and `./deploy.sh etserver` uploads it and restarts the
+server.
 
 Players call votes with `\callvote <vote> <args>`. Referees run the same votes right away with
 `\ref <vote> <args>`, and they can also run votes that the `vote_allow_*` cvars have turned off.
@@ -152,6 +162,16 @@ Players can turn the bots off with `\callvote bots 0`. They stay off while anyon
 come back once nobody is on a team. At intermission the map vote ends as soon as every human has
 voted.
 
+When no human is connected at all (spectators and players still loading count as connected), the
+server drops all its bots and stays empty until someone joins. Then the bots are added again, one
+per second. Being empty is what lets the image's autorestart daemon restart the server, see
+[Automatic restarts](#automatic-restarts). In the server browser, an empty server shows 0 players
+instead of its bots.
+
+Bots play any class but covert ops: the qagame swaps a covert ops pick for one of the other four
+classes, at random. The `team_max*` class limits in `deathmatch.config` (soldiers only) apply to
+humans, not to bots.
+
 ## Dev tools: spawn squares and barriers
 
 `luascripts/deathmatch_squares.lua` adds console commands for drawing spawn squares and barriers
@@ -217,3 +237,124 @@ Using `supply_last_stage` as the example:
 6. In game, draw squares with `/pcorner supply_last_stage` (or tag existing ones with `/ptag`), and
    barriers with `/bcorner`. Paste the barriers into the script and redeploy configs.
 7. Run `./fetch_zones.sh` to get the squares back, and commit both repositories.
+
+## Second deathmatch server
+
+`etserver2` in `compose.yaml` (container `et2`, port 27962) is a copy of `etserver` (container
+`et`, port 27960). It `extends` it, so it runs the same image, qagame, configs, Lua and waypoints,
+and anything mounted into `etserver` later is mounted into it too. Only these differ:
+
+- The port: `ports: !override` replaces `etserver`'s port (without `!override` compose would add
+  27962 to it), and `MAP_PORT` sets the port inside the container.
+- The hostname.
+- `ADVERT` 0 (`sv_advert 0`): it sends no heartbeats, so it isn't in the server browser and is
+  joined by IP and port (`/connect <host>:27962`). Only `etserver` is listed.
+- The homepath, `homepath2/`: logs, map vote state and the engine's database (`etl.db`, skill
+  ratings), which is kept apart on purpose. `./deploy.sh` makes it if it's missing.
+
+The spawn squares (`homepath/legacy/deathmatch/`), the map variants (`homepath/legacy/maps/`) and
+the aim test database (`homepath/legacy/aimtest/aimtest.sqlite`) are mounted from `homepath/` into
+`homepath2/`, so both servers use the same files: one aim test leaderboard, and `./fetch_zones.sh`
+gets the squares drawn on either. The aim test database is a folder mount, not a file mount,
+because SQLite keeps its journal next to the database, and both servers have to see it. Spawns read the squares when a map loads, so
+squares drawn on one server are used on the other from its next map load.
+
+UDP port 27962 has to be open on the host.
+
+## Automatic restarts
+
+All three servers restart themselves when they are empty, with the image's autorestart daemon. It
+is set in `compose.yaml` and `practice/compose.yaml`, with the image's defaults:
+
+| Variable | Value | What it does |
+|---|---|---|
+| `AUTORESTART` | `true` | Runs the daemon. |
+| `AUTORESTART_INTERVAL` | `120` | Minutes between checks, counted from the container's start. |
+| `AUTORESTART_PLAYERS` | `0` | The most clients a server can have and still be restarted. |
+
+Every two hours the daemon counts the clients the server lists, and at `AUTORESTART_PLAYERS` or
+fewer it stops the server, which docker then starts again (`restart: unless-stopped`). The daemon
+counts bots as clients. So the deathmatch servers drop all their bots once no human is connected
+(see [Map vote and bots](#map-vote-and-bots)). Otherwise they would never be empty, and since a
+server with one human has fewer clients than an empty one with bots, no `AUTORESTART_PLAYERS`
+value could tell the two apart.
+
+`docker logs et | grep -E "Autorestart|threshold"` shows the restarts. `docker inspect -f
+'{{.RestartCount}}' et` counts them.
+
+## Demos
+
+No server records demos automatically, and neither do players' clients:
+
+- Server side, `sv_autodemo` is 0 (the image's `SVAUTODEMO` default, as `%CONF_SVAUTODEMO%` in
+  `etl_server.cfg`).
+- Client side, the client records a demo when the match starts if bit 1 of its `cg_autoAction` is
+  set. `deathmatch.config` and `practice/practice.config` turn that bit off with
+  `sv_cvar cg_autoaction WOB 1`. `deathmatch.config` used to force it on (`WB 1`, as the stock
+  `legacy*.config` do), and `cg_autoAction` is saved in the player's config, so just dropping the
+  restriction would leave it on for everyone who had joined before. Players can still record by
+  hand with `/record`.
+
+## Practice server
+
+A separate server on port 27961 that has nothing to do with the deathmatch ones: its own container
+(`et-practice`), homepath, configs and qagame. It shares only the map pk3s in `maps/`.
+
+| Path | What it is |
+|---|---|
+| `practice/compose.yaml` | The container: the same image as the deathmatch server, with `MAP_PORT` 27961. |
+| `practice/qagame/qagame.mp.x86_64.so` | Its qagame, built from the `kimster-qagame` branch of etlegacy, which adds the missile trajectory preview and infinite ammo. |
+| `practice/extra.cfg` | Cvars prepended to `etl_server.cfg`, for anything the stock configs don't set: `g_missilePreview 1`, `g_infiniteAmmo 1`. |
+| `practice/practice.config` | A copy of the image's stock `configs/practice.config`, mounted over it, with one change: `sv_cvar cg_autoaction WOB 1` instead of `IN 2 7`, see [Demos](#demos). |
+| `practice/homepath/` | Logs and state the server writes. It exists only on the server and is never uploaded. |
+
+- The configs are the stock legacy-configs that come with the image, with `SERVERCONF` `practice`
+  (`sv_cheats 1`, `sv_fps 125`). Nothing in `../legacy-configs` applies to this server, and its
+  configs only change with the image version, apart from `practice/practice.config`: when the image
+  is updated, copy its `/legacy/server/settings/configs/practice.config` over it again and redo the
+  change.
+- `AUTO_UPDATE` stays off, as on the deathmatch server: it also updates the server binary, which
+  has to stay the version the qagame was built for.
+- `ADVERT` is 0 (`sv_advert 0`), so it isn't in the server browser: join it with
+  `/connect <host>:27961`.
+- Build its qagame with the command in [Building qagame](#building-qagame), from the etlegacy
+  checkout on the `kimster-qagame` branch, and copy `build-linux/legacy/qagame.mp.x86_64.so` to
+  `practice/qagame/qagame.mp.x86_64.so`. `./deploy.sh practice` refuses to run without it.
+- UDP port 27961 has to be open on the host.
+
+### Missile trajectory preview
+
+Hold Activate with a rifle grenade (or the K43/Garand before switching to it), a grenade, dynamite,
+landmine, satchel, smoke marker, smoke bomb, panzerfaust, bazooka or deployed mortar. The server
+simulates the shot and shows it on the stock client:
+
+- The arc in orange, with a red marker where it detonates. The last arc stays up after you let go,
+  through weapon switches, death and respawn, until you hold Activate again with one of the weapons
+  above. Going spectator or the end of the map removes it.
+- The missile camera looks at the detonation point (only with `sv_cheats 1`).
+- A centerprint with the flight time (or `to rest` for thrown rounds), the height above the ground,
+  and with a target placed, the distance and damage to it: `1.35s | 177 (z:49) | 158u 92 dmg DIRECT`.
+
+| Command | What it does |
+|---|---|
+| `/missiletarget` | Places a player sized box where you stand, or removes the one that is up. |
+| `/missiletarget <x> <y> <z> [<mins> <maxs>]` | Places it at those coordinates, optionally with its own size. The command to restore it is printed on every placement. |
+
+The box is solid to everyone's missiles (not to players or bullets), but only once its owner has
+stepped out of it. Real hits on it are reported with the damage they did.
+
+| Cvar | Default | Description |
+|---|---|---|
+| `g_missilePreview` | `1` | 0 off, 1 only with `sv_cheats`, 2 always. Without `sv_cheats` the client shows no missile camera. |
+
+### Infinite ammo
+
+With `g_infiniteAmmo 1` (set in `practice/extra.cfg`), the server keeps the reserve ammo of every
+weapon a player carries full, after each move. Grenades, rifle grenades, panzerfaust and mortar
+rounds never run out. Clips still empty and reload as usual. Classes with a single grenade (medic,
+field ops) show two: the last grenade can't be thrown, because throwing it would take the grenade
+away and switch weapons.
+
+| Cvar | Default | Description |
+|---|---|---|
+| `g_infiniteAmmo` | `0` | 1 keeps every player's reserve ammo full. |
