@@ -19,6 +19,7 @@ homepath, see [Second deathmatch server](#second-deathmatch-server).
 | `homepath2/` | The second server's homepath. It exists only on the server and is never uploaded. |
 | `omni-nav/` | Omni-bot waypoints for maps the image has none for. Each file is mounted in `compose.yaml`. |
 | `practice/` | A second, independent server. See [Practice server](#practice-server). |
+| `straferun/` | The straferun (strafe jump training) server. See [Straferun server](#straferun-server). |
 | `../legacy-configs/configs/deathmatch.config` | The server config: cvars, Lua modules, map vote settings, `g_excludedMaps`. |
 | `../legacy-configs/mapscripts/<map or variant>.script` | Mapscripts. Variants and barriers live here. |
 | `../legacy-configs/luascripts/deathmatch_*.lua` | Lua modules: bots and map vote rules, spawns, and the in-game dev tools. |
@@ -30,8 +31,11 @@ homepath, see [Second deathmatch server](#second-deathmatch-server).
 | `./deploy.sh etserver` | Uploads this folder (without `maps/` and `practice/`) and restarts both deathmatch servers. |
 | `./deploy.sh configs` | Uploads `../legacy-configs/` (configs, mapscripts, Lua) and restarts both deathmatch servers. |
 | `./deploy.sh practice` | Uploads `practice/` (without its `homepath/`) and restarts the practice server. |
+| `./deploy.sh straferun` | Uploads `straferun/` (without `homepath/` and `www/`), pulls the latest straferun image and restarts the straferun server. |
 | `./deploy.sh maps` | Uploads `maps/` and restarts all servers. |
 | `./fetch_zones.sh` | Downloads the spawn squares (`homepath/legacy/deathmatch/`) from the server. |
+
+| `./aimtest_report.py` | Reads the aim test database from the server and opens `aimtest-report.html`, see [Aim test report](#aim-test-report). |
 
 Squares drawn in game are saved on the server only, so run `./fetch_zones.sh` before committing
 them, and before `./deploy.sh etserver`, which would otherwise overwrite them with your local copy.
@@ -282,6 +286,22 @@ value could tell the two apart.
 `docker logs et | grep -E "Autorestart|threshold"` shows the restarts. `docker inspect -f
 '{{.RestartCount}}' et` counts them.
 
+## Aim test report
+
+`./aimtest_report.py` reads every run from `homepath/legacy/aimtest/aimtest.sqlite` on the server
+(over `ssh et`, read only) and writes `aimtest-report.html` next to it, then opens it. Run it again
+to refresh. `--no-open` only writes the file, `--out FILE` writes it elsewhere. The page needs
+internet access for Chart.js, from cdnjs.
+
+- Filters: mode, weapon class (SMG/pistol), gun, players (click to toggle, several can be
+  compared), and a minimum damage to hide runs ended early with `/aimtest stop`.
+- Metrics: damage, damage per minute (to compare the 1 and 3 minute modes), accuracy, headshots
+  as a share of hits, and kills.
+- For each player selected, the average of their first and last N runs (N = the rolling average
+  window), and the linear trend per 10 runs and per week.
+- Charts: each run with a rolling average and a trend line, by date or by run number, and the
+  average and best of each day played. Below them, a table of the runs.
+
 ## Demos
 
 No server records demos automatically, and neither do players' clients:
@@ -358,3 +378,33 @@ away and switch weapons.
 | Cvar | Default | Description |
 |---|---|---|
 | `g_infiniteAmmo` | `0` | 1 keeps every player's reserve ammo full. |
+
+## Straferun server
+
+The strafe jump training mod from the `strafejump` branch of etlegacy, on port 27963: speedometer,
+jump speeds, strafe accuracy and timed runs (`/straferuns`, `/straferun <n>`). Unlike the other
+servers it runs a mod of its own (`fs_game straferun`), so players need the mod pk3; they download it
+when they join, together with any missing map.
+
+| Path | What it is |
+|---|---|
+| `straferun/compose.yaml` | Three containers: the game server (`et-straferun`, UDP 27963), a one-off copy of the mod pk3 out of the image, and the web server for downloads (`et-straferun-web`, nginx, TCP 27963). |
+| `straferun/straferun.config` | The server config (`SERVERCONF straferun`): permanent warmup, so the round timer never runs out, and no damage. |
+| `straferun/homepath/` | Logs and state the server writes. It exists only on the server and is never uploaded. |
+| `straferun/www/` | The web server's copy of the mod pk3, refreshed on every start. Only on the server. |
+| `straferun/.env` | `STRAFERUN_DL_URL`, the download URL (`sv_wwwBaseURL`), written by `./deploy.sh straferun`. Only on the server. |
+
+- The image, `ghcr.io/mijpeter/straferun-server`, is built by the "Straferun mod" workflow of the
+  etlegacy repo (`.github/workflows/straferun-mod.yml`, run it by hand on the `strafejump` branch).
+  It's the `oksii/etlegacy` image with the `etlded` built from that branch and the mod
+  (`/legacy/server/straferun/`: the pk3 with every platform's client libraries and the qagame).
+  Each run pushes it tagged with its version and `latest`; `compose.yaml` uses `latest`.
+- The image is pulled without logging in, so its package on GitHub has to be public (package
+  settings, "Change visibility"). Otherwise run `sudo docker login ghcr.io` on the server once.
+- Downloads: the web server serves `/straferun/<mod pk3>` from the image and `/etmain/<map>.pk3`
+  from `maps/`. The download URL uses the host name `ssh et` connects to; set `STRAFERUN_DL_HOST`
+  when deploying to use another one. TCP port 27963 has to be open in the server's firewall.
+- `ADVERT` is `0`, so the master server doesn't list it: join it by IP and port 27963. Set it to
+  `1` to list it.
+- Only maps with runs (`timeruns/<map>.json` in the mod, for now `decay_sw`) have strafe runs. The
+  mod ships its own `decay_sw` mapscript without doors and objectives.

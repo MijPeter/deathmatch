@@ -1,0 +1,69 @@
+# Straferun server: the strafejump branch of etlegacy built as the "straferun" mod (strafe jump
+# training, timed runs). Independent of the deathmatch and practice servers: its own image,
+# containers, ports and homepath. It shares only the map pk3s (../maps).
+#
+# The image (ghcr.io/mijpeter/straferun-server) is built by the "Straferun mod" workflow of the
+# etlegacy repo: the oksii/etlegacy image with that branch's etlded and the mod. Players need the
+# mod pk3, so a small web server hands it out over HTTP, together with the maps.
+services:
+  straferun:
+    image: ghcr.io/mijpeter/straferun-server:latest
+    platform: linux/amd64
+    container_name: et-straferun
+    restart: unless-stopped
+    stdin_open: true
+    tty: true
+    ports:
+      - "27963:27963/udp"
+    volumes:
+      - ../maps:/maps:ro
+      - ./homepath:/legacy/homepath
+      # the server config (permanent warmup, no damage). The image copies it to etmain/configs/
+      # on start.
+      - ./straferun.config:/legacy/server/settings/configs/straferun.config:ro
+    environment:
+      # the port inside the container too, so the master server lists the right one
+      MAP_PORT: "27963"
+      SERVER_HOSTNAME: "^jo^ko^lo^eo^6o ^7straferun"
+      # sv_advert 0: no heartbeats, so the master server doesn't list it. Join it by IP and port.
+      ADVERT: "0"
+      # would update the configs from the image's settings repo
+      AUTO_UPDATE: "false"
+      # the image's defaults: every 120 minutes, restart if nobody is connected
+      AUTORESTART: "true"
+      AUTORESTART_INTERVAL: "120"
+      AUTORESTART_PLAYERS: "0"
+      REFPASSWORD: "bonker"
+      OMNIBOT: "0"
+      STARTMAP: "decay_sw"
+      SERVERCONF: "straferun"
+      # sv_wwwBaseURL: the web server below. deploy.sh writes STRAFERUN_DL_URL into .env.
+      REDIRECTURL: "${STRAFERUN_DL_URL:?run ./deploy.sh straferun, which writes .env}"
+
+  # Copies the mod pk3 out of the image for the web server on every start, so players always get
+  # the pk3 the game server runs. Runs once and exits.
+  straferun-pk3:
+    image: ghcr.io/mijpeter/straferun-server:latest
+    platform: linux/amd64
+    user: root
+    entrypoint:
+      - sh
+      - -c
+      - mkdir -p /www/straferun && rm -f /www/straferun/*.pk3 && cp /legacy/server/straferun/*.pk3 /www/straferun/
+    volumes:
+      - ./www:/www
+    restart: "no"
+
+  # Players' HTTP downloads (REDIRECTURL): <url>/straferun/<mod pk3> and <url>/etmain/<map pk3>.
+  straferun-web:
+    image: nginx:alpine
+    container_name: et-straferun-web
+    restart: unless-stopped
+    depends_on:
+      straferun-pk3:
+        condition: service_completed_successfully
+    ports:
+      - "27963:80/tcp"
+    volumes:
+      - ./www/straferun:/usr/share/nginx/html/straferun:ro
+      - ../maps:/usr/share/nginx/html/etmain:ro
