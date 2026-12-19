@@ -32,6 +32,7 @@ homepath, see [Second deathmatch server](#second-deathmatch-server).
 | `./deploy.sh configs` | Uploads `../legacy-configs/` (configs, mapscripts, Lua) and restarts both deathmatch servers. |
 | `./deploy.sh practice` | Uploads `practice/` (without its `homepath/`) and restarts the practice server. |
 | `./deploy.sh straferun` | Uploads `straferun/` (without `homepath/` and `www/`), pulls the latest straferun image and restarts the straferun server. |
+| `./deploy.sh runs` | Uploads only the straferun server's runs and mapscripts (`straferun/timeruns/`, `straferun/mapscripts/`) and restarts its game server, without pulling. |
 | `./deploy.sh maps` | Uploads `maps/` and restarts all servers. |
 | `./fetch_zones.sh` | Downloads the spawn squares (`homepath/legacy/deathmatch/`) from the server. |
 
@@ -389,6 +390,8 @@ when they join, together with any missing map.
 | Path | What it is |
 |---|---|
 | `straferun/compose.yaml` | Three containers: the game server (`et-straferun`, UDP 27963), a one-off copy of the mod pk3 out of the image, and the web server for downloads (`et-straferun-web`, nginx, TCP 27963). |
+| `straferun/timeruns/<map>.json` | The strafe runs of each map: teleport spots, zones and runs. They replace the ones built into the mod. |
+| `straferun/mapscripts/<map>.script` | Mapscripts, e.g. `decay_sw` without doors and objectives. They replace the ones built into the mod. |
 | `straferun/straferun.config` | The server config (`SERVERCONF straferun`): permanent warmup, so the round timer never runs out, and no damage. |
 | `straferun/homepath/` | Logs and state the server writes. It exists only on the server and is never uploaded. |
 | `straferun/www/` | The web server's copy of the mod pk3, refreshed on every start. Only on the server. |
@@ -404,7 +407,49 @@ when they join, together with any missing map.
 - Downloads: the web server serves `/straferun/<mod pk3>` from the image and `/etmain/<map>.pk3`
   from `maps/`. The download URL uses the host name `ssh et` connects to; set `STRAFERUN_DL_HOST`
   when deploying to use another one. TCP port 27963 has to be open in the server's firewall.
-- `ADVERT` is `0`, so the master server doesn't list it: join it by IP and port 27963. Set it to
-  `1` to list it.
-- Only maps with runs (`timeruns/<map>.json` in the mod, for now `decay_sw`) have strafe runs. The
-  mod ships its own `decay_sw` mapscript without doors and objectives.
+- The master server lists it (`ADVERT` `1`).
+
+### Adding or changing runs
+
+Runs don't need a new image. `straferun/timeruns/` and `straferun/mapscripts/` are mounted into the
+server's homepath, which the game searches before the mod pk3, so a file there replaces the mod's
+file of the same name (`decay_sw.json`, `decay_sw.script`).
+
+1. Edit or add `straferun/timeruns/<map>.json`, see the format below. A new map also needs its pk3
+   in `maps/`, then `./deploy.sh maps`.
+2. Optionally add `straferun/mapscripts/<map>.script`, e.g. to remove doors in the way.
+3. `./deploy.sh runs`, which restarts the game server: runs are read when a map loads. The server log
+   shows `timerun: N runs, ... loaded from timeruns/<map>.json`.
+
+Players need nothing new: the server sends them the zones of the run they select.
+
+The run file, with `decay_sw.json` as a full example:
+
+```json
+{
+	"teleports": [
+		{ "id": "allied_camp", "origin": [3700, 500, 40], "yaw": 135 }
+	],
+	"zones": [
+		{ "id": "camp_exit", "mins": [3080, 975, 0], "maxs": [3365, 1035, 150] },
+		{ "id": "flag", "mins": [108, -345, 60], "maxs": [188, -265, 180] }
+	],
+	"runs": [
+		{
+			"number": 1,
+			"name": "Allies first spawn -> Flag",
+			"teleport": "allied_camp",
+			"start": ["camp_exit"],
+			"checkpoints": [],
+			"finish": ["flag"]
+		}
+	]
+}
+```
+
+- A teleport is where `/straferun <number>` puts the player: `origin` is the player's position
+  (feet + 24, i.e. `/viewpos` minus about 40 standing), `yaw` the view direction.
+- A zone is a box (`mins`, `maxs`), at least 30 units wide on every axis. Use `/straferun_debug` in
+  game to see the selected run's zones.
+- A run has one teleport, 1 or more start zones (the timer starts on entering one), checkpoints to
+  reach in order and 1 or more finish zones. Runs and teleports can share zones.

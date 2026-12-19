@@ -13,6 +13,7 @@ Targets:
   configs    deathmatch servers: copy only ../legacy-configs/
   practice   practice server: copy practice/ except its homepath/
   straferun  straferun server: copy straferun/ except its homepath/ and www/, pull its image
+  runs       straferun server: copy only straferun/timeruns/ and mapscripts/, restart the game
   maps       all servers: copy only maps/
   help      show this message
 
@@ -60,6 +61,16 @@ restart_straferun() {
     ssh et "mkdir -p etserver/straferun/homepath etserver/straferun/www && cd etserver/straferun && echo 'STRAFERUN_DL_URL=http://$host:27963' > .env && sudo docker compose pull && sudo docker compose up -d --force-recreate"
 }
 
+# New runs and mapscripts are read when a map loads: restart only the game server, no pull.
+copy_runs() {
+    rsync -avP --delete "$SCRIPT_DIR/straferun/timeruns/" et:etserver/straferun/timeruns/
+    rsync -avP --delete "$SCRIPT_DIR/straferun/mapscripts/" et:etserver/straferun/mapscripts/
+}
+
+restart_straferun_game() {
+    ssh et "cd etserver/straferun && sudo docker compose restart straferun"
+}
+
 restart_straferun_if_deployed() {
     ssh et "if [ -f etserver/straferun/.env ]; then cd etserver/straferun && sudo docker compose up -d --force-recreate; fi"
 }
@@ -76,6 +87,7 @@ case "$target" in
     configs)        copy_configs;  restart_deathmatch ;;
     practice)       copy_practice;  restart_practice ;;
     straferun)      copy_straferun; restart_straferun ;;
+    runs)           copy_runs;      restart_straferun_game ;;
     maps)           copy_maps;      restart_deathmatch; restart_practice_if_deployed; restart_straferun_if_deployed ;;
     help|-h|--help) usage ;;
     *)

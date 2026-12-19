@@ -1,0 +1,160 @@
+{
+	"teleports": [
+		{ "id": "allied_camp", "origin": [3700, 500, 40], "yaw": 135 },
+		{ "id": "docs", "origin": [3392, -498, 24], "yaw": 180 },
+		{ "id": "axis_forward_spawn", "origin": [-415, 820, 312], "yaw": 270 },
+		{ "id": "locker_room", "origin": [-329, 2243, 292], "yaw": 90 },
+		{ "id": "camp_right", "origin": [2931, 1148, 24], "yaw": 167 },
+		{ "id": "ruins", "origin": [1807, -1647, 316], "yaw": 158 },
+		{ "id": "roof", "origin": [621, 925, 383], "yaw": 226 },
+		{ "id": "command_post", "origin": [-1069, 1428, 95], "yaw": 58 },
+		{ "id": "gold_north", "origin": [1344, 4605, 170], "yaw": 279 },
+		{ "id": "upper_main", "origin": [530, 1749, 287], "yaw": 5 }
+	],
+	"zones": [
+		{ "id": "allied_camp_north_exit", "mins": [3080, 975, 0], "maxs": [3365, 1035, 150] },
+		{ "id": "decay_field_middle", "mins": [1750, -2100, -200], "maxs": [1800, 5540, 800] },
+		{ "id": "forward_flag", "mins": [108, -345, 60], "maxs": [188, -265, 180] },
+		{ "id": "docs_table", "mins": [3222, -572, -10], "maxs": [3318, -428, 120] },
+		{ "id": "transmitter", "mins": [-783, -389, 61], "maxs": [-664, -131, 164] },
+		{ "id": "forward_spawn_south_exit", "mins": [-545, 645, 270], "maxs": [-280, 700, 420] },
+		{ "id": "south_cabinets", "mins": [110, -1645, 200], "maxs": [240, -1560, 300] },
+		{ "id": "locker_room_east_door", "mins": [-218, 2730, 255], "maxs": [-166, 2822, 400] },
+		{ "id": "generator", "mins": [931, 3050, 0], "maxs": [1065, 3352, 152] },
+		{ "id": "gold", "mins": [1330, 4080, 140], "maxs": [1420, 4350, 260] },
+		{ "id": "truck", "mins": [3321, 2532, 0], "maxs": [3474, 2627, 110] },
+		{ "id": "camp_right_exit", "mins": [2762, 1122, -85], "maxs": [2802, 1242, 75] },
+		{ "id": "camp_right_lid", "mins": [2810, 1382, -10], "maxs": [3210, 1422, 70] },
+		{ "id": "ruins_west", "mins": [1579, -1661, 200], "maxs": [1619, -1461, 400] },
+		{ "id": "ruins_east", "mins": [1817, -1502, 372], "maxs": [1857, -1262, 772] },
+		{ "id": "ruins_lid", "mins": [1635, -1642, 380], "maxs": [1835, -1342, 420] },
+		{ "id": "tank_side", "mins": [-370, -1681, 40], "maxs": [-330, -681, 360] },
+		{ "id": "roof_edge", "mins": [349, 790, 226], "maxs": [669, 830, 486] },
+		{ "id": "cp_north", "mins": [-1300, 1520, -50], "maxs": [-700, 1560, 150] },
+		{ "id": "cp_lid", "mins": [-1400, 1200, 144], "maxs": [-800, 1500, 184] },
+		{ "id": "red_room", "mins": [180, 1890, -40], "maxs": [220, 1970, 160] },
+		{ "id": "cp_left", "mins": [-776, 3030, 20], "maxs": [-576, 3070, 220] },
+		{ "id": "axis_spawn_door", "mins": [580, 3611, 170], "maxs": [620, 3651, 330] },
+		{ "id": "axis_spawn", "mins": [2236, 4355, 170], "maxs": [2396, 4395, 330] },
+		{ "id": "right_door", "mins": [610, 3250, 170], "maxs": [650, 3290, 330] },
+		{ "id": "gold_corridor_line", "mins": [1331, 4413, 20], "maxs": [1411, 4453, 220] },
+		{ "id": "drop", "mins": [2650, 4492, 175], "maxs": [2810, 4572, 255] },
+		{ "id": "spiral", "mins": [2338, 3178, 150], "maxs": [2378, 3218, 310] },
+		{ "id": "upper_main", "mins": [674, 1663, 150], "maxs": [714, 1863, 350] },
+		{ "id": "upper_main_lid", "mins": [232, 1643, 340], "maxs": [712, 1883, 460] }
+	],
+	"runs": [
+		{
+			"number": 1,
+			"name": "Allies first spawn -> Flag",
+			"teleport": "allied_camp",
+			"start": ["allied_camp_north_exit"],
+			"checkpoints": ["decay_field_middle"],
+			"finish": ["forward_flag"]
+		},
+		{
+			"number": 2,
+			"name": "Docs -> Transmitter",
+			"teleport": "docs",
+			"start": ["docs_table"],
+			"checkpoints": [],
+			"finish": ["transmitter"]
+		},
+		{
+			"number": 3,
+			"name": "Axis first spawn -> Ammo cabinets",
+			"teleport": "axis_forward_spawn",
+			"start": ["forward_spawn_south_exit"],
+			"checkpoints": [],
+			"finish": ["south_cabinets"]
+		},
+		{
+			"number": 4,
+			"name": "Allied camp right -> Flag",
+			"teleport": "camp_right",
+			"start": ["camp_right_exit", "camp_right_lid"],
+			"checkpoints": [],
+			"finish": ["forward_flag"]
+		},
+		{
+			"number": 5,
+			"name": "Ruins -> Tank side -> Transmitter",
+			"teleport": "ruins",
+			"start": ["ruins_west", "ruins_east", "ruins_lid"],
+			"checkpoints": ["tank_side"],
+			"finish": ["transmitter"]
+		},
+		{
+			"number": 6,
+			"name": "Roof -> Transmitter",
+			"teleport": "roof",
+			"start": ["roof_edge"],
+			"checkpoints": [],
+			"finish": ["transmitter"]
+		},
+		{
+			"number": 7,
+			"name": "Command post -> Red room -> Generator",
+			"teleport": "command_post",
+			"start": ["cp_north", "cp_lid"],
+			"checkpoints": ["red_room"],
+			"finish": ["generator"]
+		},
+		{
+			"number": 8,
+			"name": "Command post -> Left -> Generator",
+			"teleport": "command_post",
+			"start": ["cp_north", "cp_lid"],
+			"checkpoints": ["cp_left"],
+			"finish": ["generator"]
+		},
+		{
+			"number": 9,
+			"name": "Locker room -> Left door -> Axis spawn -> Gold",
+			"teleport": "locker_room",
+			"start": ["locker_room_east_door"],
+			"checkpoints": ["axis_spawn_door", "axis_spawn"],
+			"finish": ["gold"]
+		},
+		{
+			"number": 10,
+			"name": "Locker room -> Right door -> Gold",
+			"teleport": "locker_room",
+			"start": ["locker_room_east_door"],
+			"checkpoints": ["right_door"],
+			"finish": ["gold"]
+		},
+		{
+			"number": 11,
+			"name": "Gold -> Drop -> Truck",
+			"teleport": "gold_north",
+			"start": ["gold_corridor_line"],
+			"checkpoints": ["gold", "drop"],
+			"finish": ["truck"]
+		},
+		{
+			"number": 12,
+			"name": "Gold -> Spiral -> Truck",
+			"teleport": "gold_north",
+			"start": ["gold_corridor_line"],
+			"checkpoints": ["gold", "spiral"],
+			"finish": ["truck"]
+		},
+		{
+			"number": 13,
+			"name": "Upper main -> Truck",
+			"teleport": "upper_main",
+			"start": ["upper_main", "upper_main_lid"],
+			"checkpoints": [],
+			"finish": ["truck"]
+		},
+		{
+			"number": 14,
+			"name": "Full map run",
+			"teleport": "docs",
+			"start": ["docs_table"],
+			"checkpoints": ["transmitter", "gold"],
+			"finish": ["truck"]
+		}
+	]
+}

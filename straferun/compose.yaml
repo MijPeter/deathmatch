@@ -21,12 +21,15 @@ services:
       # the server config (permanent warmup, no damage). The image copies it to etmain/configs/
       # on start.
       - ./straferun.config:/legacy/server/settings/configs/straferun.config:ro
+      # strafe runs and mapscripts: the homepath comes before the mod pk3, so these replace the
+      # ones in the image. Maps without a file here keep the image's.
+      - ./timeruns:/legacy/homepath/straferun/timeruns:ro
+      - ./mapscripts:/legacy/homepath/straferun/mapscripts:ro
     environment:
       # the port inside the container too, so the master server lists the right one
       MAP_PORT: "27963"
       SERVER_HOSTNAME: "^jo^ko^lo^eo^6o ^7straferun"
-      # sv_advert 0: no heartbeats, so the master server doesn't list it. Join it by IP and port.
-      ADVERT: "0"
+      ADVERT: "1"
       # would update the configs from the image's settings repo
       AUTO_UPDATE: "false"
       # the image's defaults: every 120 minutes, restart if nobody is connected
